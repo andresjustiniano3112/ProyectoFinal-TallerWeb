@@ -1,0 +1,125 @@
+# Docker Compose de Producción (VM con imágenes pre-construidas desde GHCR + SSL Certbot)
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: agua-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks:
+      - agua-net
+
+  backend-administrativo:
+    image: ghcr.io/${GHCR_OWNER}/proyecto-agua-backend-admin:${IMAGE_TAG:-latest}
+    container_name: agua-backend-admin
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PORT: 3000
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=public
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-12h}
+    networks:
+      - agua-net
+
+  servicio-archivos:
+    image: ghcr.io/${GHCR_OWNER}/proyecto-agua-servicio-archivos:${IMAGE_TAG:-latest}
+    container_name: agua-servicio-archivos
+    restart: unless-stopped
+    environment:
+      PORT: 3001
+      UPLOAD_DIR: /app/uploads
+      MAX_FILE_SIZE_MB: ${MAX_FILE_SIZE_MB:-50}
+      JWT_SECRET: ${JWT_SECRET}
+    volumes:
+      - media_uploads:/app/uploads
+    networks:
+      - agua-net
+
+  frontend-admin:
+    image: ghcr.io/${GHCR_OWNER}/proyecto-agua-frontend-admin:${IMAGE_TAG:-latest}
+    container_name: agua-frontend-admin
+    restart: unless-stopped
+    depends_on:
+      - backend-administrativo
+      - servicio-archivos
+    networks:
+      - agua-net
+
+  frontend-publico-a:
+    image: ghcr.io/${GHCR_OWNER}/proyecto-agua-frontend-publico:${IMAGE_TAG:-latest}
+    container_name: agua-frontend-publico-a
+    restart: unless-stopped
+    environment:
+      INSTANCE_NAME: Frontend_PUBLICO-A
+    networks:
+      - agua-net
+
+  frontend-publico-b:
+    image: ghcr.io/${GHCR_OWNER}/proyecto-agua-frontend-publico:${IMAGE_TAG:-latest}
+    container_name: agua-frontend-publico-b
+    restart: unless-stopped
+    environment:
+      INSTANCE_NAME: Frontend_PUBLICO-B
+    networks:
+      - agua-net
+
+  balanceador-carga:
+    image: nginx:1.27-alpine
+    container_name: agua-balanceador-carga
+    restart: unless-stopped
+    depends_on:
+      - frontend-publico-a
+      - frontend-publico-b
+    volumes:
+      - ./infra/nginx-lb/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    networks:
+      - agua-net
+
+  proxy-inverso:
+    image: nginx:1.27-alpine
+    container_name: agua-proxy-inverso
+    restart: unless-stopped
+    depends_on:
+      - balanceador-carga
+      - frontend-admin
+      - backend-administrativo
+      - servicio-archivos
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./infra/nginx-proxy/${NGINX_PROXY_CONF:-default.conf}:/etc/nginx/conf.d/default.conf:ro
+      - ./infra/certbot/www:/var/www/certbot:ro
+      - ./infra/certbot/conf:/etc/letsencrypt:ro
+    networks:
+      - agua-net
+
+  certbot:
+    image: certbot/certbot:latest
+    container_name: agua-certbot
+    volumes:
+      - ./infra/certbot/www:/var/www/certbot
+      - ./infra/certbot/conf:/etc/letsencrypt
+    entrypoint: "/bin/sh -c 'trap exit TERM; while :; do certbot renew; sleep 12h & wait $${!}; done;'"
+    networks:
+      - agua-net
+
+volumes:
+  pg_data:
+  media_uploads:
+
+networks:
+  agua-net:
+    driver: bridge

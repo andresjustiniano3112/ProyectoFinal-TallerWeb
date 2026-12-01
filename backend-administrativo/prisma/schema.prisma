@@ -1,0 +1,196 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum RolUsuario {
+  ADMINISTRATIVO
+  TECNICO
+}
+
+enum TipoCuerpoAgua {
+  RIO
+  ARROYO
+  LAGO
+  HUMEDAL
+}
+
+enum EstadoCalidad {
+  OPTIMO
+  BUENO
+  ALERTA
+  CRITICO
+}
+
+enum EstadoPublicacion {
+  PENDIENTE
+  PUBLICADO
+  OBSERVADO
+}
+
+enum TipoMedia {
+  IMAGEN
+  VIDEO
+}
+
+model Usuario {
+  id                  String                @id @default(uuid())
+  nombreCompleto      String
+  email               String                @unique
+  passwordHash        String
+  rol                 RolUsuario
+  activo              Boolean               @default(true)
+  creadoEn            DateTime              @default(now())
+  actualizadoEn       DateTime              @updatedAt
+
+  salidasCreadas      SalidaCampo[]         @relation("SalidasCreadas")
+  salidasAsignadas    SalidaTecnico[]
+  muestreosTecnico    Muestreo[]            @relation("MuestreosTecnico")
+  muestreosRevisados  Muestreo[]            @relation("MuestreosRevisados")
+  articulos           ArticuloInformativo[]
+}
+
+model Departamento {
+  id         Int         @id @default(autoincrement())
+  nombre     String      @unique
+  municipios Municipio[]
+}
+
+model Municipio {
+  id             Int          @id @default(autoincrement())
+  nombre         String
+  departamentoId Int
+  departamento   Departamento @relation(fields: [departamentoId], references: [id], onDelete: Restrict)
+  comunidades    Comunidad[]
+
+  @@unique([nombre, departamentoId])
+}
+
+model Comunidad {
+  id          Int          @id @default(autoincrement())
+  nombre      String
+  municipioId Int
+  municipio   Municipio    @relation(fields: [municipioId], references: [id], onDelete: Restrict)
+  cuerposAgua CuerpoAgua[]
+
+  @@unique([nombre, municipioId])
+}
+
+model CuerpoAgua {
+  id           String             @id @default(uuid())
+  nombre       String
+  tipo         TipoCuerpoAgua
+  descripcion  String?
+  latitud      Float
+  longitud     Float
+  comunidadId  Int
+  comunidad    Comunidad          @relation(fields: [comunidadId], references: [id], onDelete: Restrict)
+  activo       Boolean            @default(true)
+  creadoEn     DateTime           @default(now())
+  actualizadoEn DateTime          @updatedAt
+
+  media        MediaArchivo[]
+  salidas      SalidaCuerpoAgua[]
+  muestreos    Muestreo[]
+}
+
+model SalidaCampo {
+  id           String             @id @default(uuid())
+  fechaInicio  DateTime
+  fechaFin     DateTime
+  descripcion  String
+  creadoPorId  String
+  creadoPor    Usuario            @relation("SalidasCreadas", fields: [creadoPorId], references: [id], onDelete: Restrict)
+  creadoEn     DateTime           @default(now())
+  actualizadoEn DateTime          @updatedAt
+
+  tecnicos     SalidaTecnico[]
+  cuerposAgua  SalidaCuerpoAgua[]
+  muestreos    Muestreo[]
+}
+
+model SalidaTecnico {
+  salidaCampoId String
+  tecnicoId     String
+  salidaCampo   SalidaCampo @relation(fields: [salidaCampoId], references: [id], onDelete: Cascade)
+  tecnico       Usuario     @relation(fields: [tecnicoId], references: [id], onDelete: Restrict)
+
+  @@id([salidaCampoId, tecnicoId])
+}
+
+model SalidaCuerpoAgua {
+  salidaCampoId String
+  cuerpoAguaId  String
+  salidaCampo   SalidaCampo @relation(fields: [salidaCampoId], references: [id], onDelete: Cascade)
+  cuerpoAgua    CuerpoAgua  @relation(fields: [cuerpoAguaId], references: [id], onDelete: Restrict)
+
+  @@id([salidaCampoId, cuerpoAguaId])
+}
+
+model Muestreo {
+  id                     String               @id @default(uuid())
+  salidaCampoId          String
+  salidaCampo            SalidaCampo          @relation(fields: [salidaCampoId], references: [id], onDelete: Restrict)
+  cuerpoAguaId           String
+  cuerpoAgua             CuerpoAgua           @relation(fields: [cuerpoAguaId], references: [id], onDelete: Restrict)
+  tecnicoId              String
+  tecnico                Usuario              @relation("MuestreosTecnico", fields: [tecnicoId], references: [id], onDelete: Restrict)
+  fechaMuestreo          DateTime             @default(now())
+
+  turbidezNtu            Float
+  clasificacionTurbidez  String
+
+  anchoMetros            Float
+  profundidadMediaMetros Float
+  velocidadAguaMs        Float
+  areaSeccionM2          Float
+  caudalM3s              Float
+
+  ph                     Float
+  oxigenoDisueltoMgL     Float
+  temperaturaC           Float
+
+  estadoCalidad          EstadoCalidad
+  observacionesTecnico   String?
+
+  estadoPublicacion      EstadoPublicacion    @default(PENDIENTE)
+  revisadoPorId          String?
+  revisadoPor            Usuario?             @relation("MuestreosRevisados", fields: [revisadoPorId], references: [id], onDelete: SetNull)
+  publicadoEn            DateTime?
+  comentarioRevision     String?
+
+  creadoEn               DateTime             @default(now())
+  actualizadoEn          DateTime             @updatedAt
+
+  articulo               ArticuloInformativo?
+  media                  MediaArchivo[]
+}
+
+model ArticuloInformativo {
+  id            String   @id @default(uuid())
+  muestreoId    String   @unique
+  muestreo      Muestreo @relation(fields: [muestreoId], references: [id], onDelete: Cascade)
+  titulo        String
+  contenido     String
+  autorId       String
+  autor         Usuario  @relation(fields: [autorId], references: [id], onDelete: Restrict)
+  creadoEn      DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+}
+
+model MediaArchivo {
+  id                String      @id @default(uuid())
+  archivoIdServicio String
+  urlRelativa       String
+  tipoMedia         TipoMedia
+  nombreOriginal    String?
+  cuerpoAguaId      String?
+  cuerpoAgua        CuerpoAgua? @relation(fields: [cuerpoAguaId], references: [id], onDelete: Cascade)
+  muestreoId        String?
+  muestreo          Muestreo?   @relation(fields: [muestreoId], references: [id], onDelete: Cascade)
+  creadoEn          DateTime    @default(now())
+}
