@@ -118,12 +118,13 @@ jobs:
 
       - name: Descargar imágenes nuevas y actualizar contenedores (sin borrar volúmenes)
         env:
-          DEPLOY_DIR: ${{ vars.DEPLOY_DIR || '/opt/proyecto-agua' }}
+          DEPLOY_DIR: ${{ vars.DEPLOY_DIR || '' }}
         run: |
-          mkdir -p "$DEPLOY_DIR/infra"
-          cp docker-compose.prod.yml "$DEPLOY_DIR/docker-compose.prod.yml"
-          cp -r infra/* "$DEPLOY_DIR/infra/"
-          cd "$DEPLOY_DIR"
+          TARGET_DIR="${DEPLOY_DIR:-$HOME/proyecto-agua}"
+          mkdir -p "$TARGET_DIR/infra"
+          cp docker-compose.prod.yml "$TARGET_DIR/docker-compose.prod.yml"
+          cp -r infra/* "$TARGET_DIR/infra/"
+          cd "$TARGET_DIR"
           docker compose -f docker-compose.prod.yml pull
           docker compose -f docker-compose.prod.yml up -d --remove-orphans
           docker image prune -f

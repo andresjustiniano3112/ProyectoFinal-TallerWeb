@@ -1,4 +1,6 @@
-# Docker Compose de Producción (VM con imágenes pre-construidas desde GHCR + SSL Certbot)
+# Docker Compose de Producción (VM con imágenes pre-construidas desde GHCR + SSL)
+name: proyecto-agua
+
 services:
   postgres:
     image: postgres:16-alpine
@@ -109,6 +111,7 @@ services:
   certbot:
     image: certbot/certbot:latest
     container_name: agua-certbot
+    profiles: ["letsencrypt"]
     volumes:
       - ./infra/certbot/www:/var/www/certbot
       - ./infra/certbot/conf:/etc/letsencrypt
