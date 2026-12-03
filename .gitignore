@@ -26,5 +26,4 @@ coverage/
 **/coverage/
 
 # Certbot / SSL local
-infra/certbot/conf/
-infra/certbot/www/
+infra/certbot/
