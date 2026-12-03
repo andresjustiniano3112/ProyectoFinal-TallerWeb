@@ -72,7 +72,7 @@ export const HomePage: React.FC = () => {
               <Waves className="h-3.5 w-3.5" /> Observatorio Ciudadano de Recursos Hídricos
             </span>
             <h1 className="mt-4 text-3xl font-extrabold tracking-tight sm:text-5xl">
-              Cuidemos nuestros ríos, arroyos, lagos y humedales
+              CUIDEMOS nuestros ríos, arroyos, lagos y humedales
             </h1>
             <p className="mt-4 text-base text-cyan-100/90 sm:text-lg">
               Consulta de forma abierta el estado actual y el historial técnico de calidad de agua
