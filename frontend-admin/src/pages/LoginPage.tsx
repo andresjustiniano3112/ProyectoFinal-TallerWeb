@@ -99,7 +99,7 @@ export const LoginPage: React.FC = () => {
 
         <div className="mt-4 text-center">
           <a href="/" className="text-xs font-medium text-cyan-700 hover:underline">
-            ← Volver al Portal Público de Concientización
+            ← Volver al Portal Público de Concientizaciónnn
           </a>
         </div>
       </div>
